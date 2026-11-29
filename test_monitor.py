@@ -355,3 +355,128 @@ class TestMqttPort:
         import monitor as mod
 
         assert importlib.reload(mod).MQTT_PORT == 1883
+
+
+# --- MQTT TLS env vars ---
+
+
+class TestMqttTlsFromEnv:
+    def test_off_by_default(self, monitor):
+        assert monitor.mqtt_tls_from_env({}) is None
+
+    @pytest.mark.parametrize("val", ["false", "0", "no", ""])
+    def test_explicit_false_is_off(self, monitor, val):
+        assert monitor.mqtt_tls_from_env({"MQTT_TLS": val}) is None
+
+    @pytest.mark.parametrize("val", ["true", "TRUE", "1", "yes"])
+    def test_flag_uses_system_trust_store(self, monitor, val):
+        assert monitor.mqtt_tls_from_env({"MQTT_TLS": val}) == {
+            "ca_certs": None,
+            "certfile": None,
+            "keyfile": None,
+        }
+
+    def test_ca_cert_implies_tls(self, monitor):
+        assert monitor.mqtt_tls_from_env({"MQTT_CA_CERT": "/certs/ca.crt"}) == {
+            "ca_certs": "/certs/ca.crt",
+            "certfile": None,
+            "keyfile": None,
+        }
+
+    def test_client_certificate(self, monitor):
+        env = {
+            "MQTT_CA_CERT": "/certs/ca.crt",
+            "MQTT_CLIENT_CERT": "/certs/client.crt",
+            "MQTT_CLIENT_KEY": "/certs/client.key",
+        }
+        assert monitor.mqtt_tls_from_env(env) == {
+            "ca_certs": "/certs/ca.crt",
+            "certfile": "/certs/client.crt",
+            "keyfile": "/certs/client.key",
+        }
+
+    @pytest.mark.parametrize("only", ["MQTT_CLIENT_CERT", "MQTT_CLIENT_KEY"])
+    def test_cert_and_key_must_be_set_together(self, monitor, only):
+        with pytest.raises(OSError, match="must be set together"):
+            monitor.mqtt_tls_from_env({only: "/certs/client.pem"})
+
+    def test_false_with_cert_files_is_rejected(self, monitor):
+        with pytest.raises(OSError, match="MQTT_TLS is false but MQTT_CA_CERT"):
+            monitor.mqtt_tls_from_env({"MQTT_TLS": "false", "MQTT_CA_CERT": "/certs/ca.crt"})
+
+    def test_unrecognized_value_is_rejected(self, monitor):
+        with pytest.raises(OSError, match="true or false"):
+            monitor.mqtt_tls_from_env({"MQTT_TLS": "ture"})
+
+
+CERT_ENV = {"MQTT_CLIENT_CERT": "/certs/client.crt", "MQTT_CLIENT_KEY": "/certs/client.key"}
+
+
+class TestMqttLogin:
+    def _reload(self):
+        import monitor as mod
+
+        return importlib.reload(mod)
+
+    def test_user_and_pass_required_without_client_cert(self, monkeypatch):
+        monkeypatch.delenv("MQTT_USER")
+        with pytest.raises(EnvironmentError, match="MQTT_USER"):
+            self._reload()
+
+    def test_client_cert_makes_login_optional(self, monkeypatch):
+        monkeypatch.delenv("MQTT_USER")
+        monkeypatch.delenv("MQTT_PASS")
+        for k, v in CERT_ENV.items():
+            monkeypatch.setenv(k, v)
+        mod = self._reload()
+        assert mod.MQTT_USER is None
+        assert mod.MQTT_TLS["certfile"] == "/certs/client.crt"
+
+    def test_client_cert_with_user_still_needs_pass(self, monkeypatch):
+        monkeypatch.delenv("MQTT_PASS")
+        for k, v in CERT_ENV.items():
+            monkeypatch.setenv(k, v)
+        with pytest.raises(EnvironmentError, match="must be set together"):
+            self._reload()
+
+
+class TestMainMqttConnect:
+    def _run(self, mod):
+        with (
+            patch.object(mod.mqtt, "Client") as MockClient,
+            patch.object(mod, "publish_recording_discovery", side_effect=StopIteration),
+        ):
+            with pytest.raises(StopIteration):
+                mod.main()
+            return MockClient.return_value
+
+    def test_plain_tcp_by_default(self, monitor):
+        client = self._run(monitor)
+        client.username_pw_set.assert_called_once_with("user", "pass")
+        client.tls_set.assert_not_called()
+
+    def test_cert_only_login(self, monkeypatch):
+        monkeypatch.delenv("MQTT_USER")
+        monkeypatch.delenv("MQTT_PASS")
+        monkeypatch.setenv("MQTT_CLIENT_CERT", "/certs/client.crt")
+        monkeypatch.setenv("MQTT_CLIENT_KEY", "/certs/client.key")
+        import monitor as mod
+
+        client = self._run(importlib.reload(mod))
+        client.username_pw_set.assert_not_called()
+        client.tls_set.assert_called_once_with(
+            ca_certs=None, certfile="/certs/client.crt", keyfile="/certs/client.key"
+        )
+        calls = [c[0] for c in client.method_calls]
+        assert calls.index("tls_set") < calls.index("connect")
+
+    def test_bad_cert_exits_cleanly(self, monkeypatch):
+        monkeypatch.setenv("MQTT_CA_CERT", "/certs/ca.crt")
+        import monitor as mod
+
+        mod = importlib.reload(mod)
+        with patch.object(mod.mqtt, "Client") as MockClient:
+            MockClient.return_value.tls_set.side_effect = FileNotFoundError("/certs/ca.crt")
+            with pytest.raises(SystemExit):
+                mod.main()
+            MockClient.return_value.connect.assert_not_called()

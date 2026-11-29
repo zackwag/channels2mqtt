@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import sys
 import time
 from datetime import UTC, datetime
 
@@ -22,13 +23,51 @@ def get_bool_env(key, default=False):
     return os.environ.get(key, str(default)).lower() in ("true", "1", "yes")
 
 
+_TLS_TRUE = ("true", "1", "yes")
+_TLS_FALSE = ("false", "0", "no")
+
+
+def mqtt_tls_from_env(environ):
+    """Return paho tls_set() kwargs from the MQTT_TLS / MQTT_*_CERT / MQTT_CLIENT_KEY
+    env vars, or None for plain TCP. Raises OSError on a conflicting combination."""
+    raw = environ.get("MQTT_TLS", "").strip().lower()
+    if raw and raw not in _TLS_TRUE + _TLS_FALSE:
+        raise OSError(
+            f"Channels2MQTT: MQTT_TLS must be true or false, got {environ['MQTT_TLS']!r}."
+        )
+    files = {
+        name: environ.get(name) or None
+        for name in ("MQTT_CA_CERT", "MQTT_CLIENT_CERT", "MQTT_CLIENT_KEY")
+    }
+    set_files = [name for name, path in files.items() if path]
+    if raw in _TLS_FALSE and set_files:
+        raise OSError(f"Channels2MQTT: MQTT_TLS is false but {', '.join(set_files)} is set.")
+    if bool(files["MQTT_CLIENT_CERT"]) != bool(files["MQTT_CLIENT_KEY"]):
+        raise OSError("Channels2MQTT: MQTT_CLIENT_CERT and MQTT_CLIENT_KEY must be set together.")
+    if raw not in _TLS_TRUE and not set_files:
+        return None
+    return {
+        "ca_certs": files["MQTT_CA_CERT"],
+        "certfile": files["MQTT_CLIENT_CERT"],
+        "keyfile": files["MQTT_CLIENT_KEY"],
+    }
+
+
 # --- Config from environment variables ---
 CHANNELS_HOST = require_env("CHANNELS_HOST")
 CHANNELS_PORT = os.environ.get("CHANNELS_PORT", "8089")
 MQTT_HOST = require_env("MQTT_HOST")
 MQTT_PORT = int(os.environ.get("MQTT_PORT") or "1883")
-MQTT_USER = require_env("MQTT_USER")
-MQTT_PASS = require_env("MQTT_PASS")
+MQTT_TLS = mqtt_tls_from_env(os.environ)
+if MQTT_TLS and MQTT_TLS["certfile"]:
+    # A client certificate can be the whole login; username / password are optional as a pair.
+    MQTT_USER = os.environ.get("MQTT_USER")
+    MQTT_PASS = os.environ.get("MQTT_PASS")
+    if bool(MQTT_USER) != bool(MQTT_PASS):
+        raise OSError("Channels2MQTT: MQTT_USER and MQTT_PASS must be set together.")
+else:
+    MQTT_USER = require_env("MQTT_USER")
+    MQTT_PASS = require_env("MQTT_PASS")
 MQTT_TOPIC = os.environ.get("MQTT_TOPIC", "channels2mqtt/latest_recording")
 UPCOMING_TOPIC = os.environ.get("UPCOMING_TOPIC", "channels2mqtt/upcoming_recordings")
 ALL_RECORDINGS_TOPIC = os.environ.get("ALL_RECORDINGS_TOPIC", "channels2mqtt/all_recordings")
@@ -236,10 +275,19 @@ def main():
     log.info("Channels2MQTT starting...")
 
     client = mqtt.Client(client_id="channels2mqtt")
-    client.username_pw_set(MQTT_USER, MQTT_PASS)
+    if MQTT_USER:
+        client.username_pw_set(MQTT_USER, MQTT_PASS)
+    if MQTT_TLS:
+        try:
+            client.tls_set(**MQTT_TLS)
+        except OSError as e:  # covers ssl.SSLError (bad cert/key) and missing files
+            log.error(f"Channels2MQTT: Failed to set up MQTT TLS: {e}")
+            sys.exit(1)
     client.connect(MQTT_HOST, MQTT_PORT, keepalive=60)
     client.loop_start()
-    log.info(f"Channels2MQTT: Connected to MQTT at {MQTT_HOST}:{MQTT_PORT}")
+    log.info(
+        f"Channels2MQTT: Connected to MQTT at {MQTT_HOST}:{MQTT_PORT}{' (TLS)' if MQTT_TLS else ''}"
+    )
 
     publish_recording_discovery(client)
     publish_upcoming_discovery(client)
