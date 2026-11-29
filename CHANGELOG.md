@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.6.0](https://github.com/zackwag/channels2mqtt/compare/v1.5.1...v1.6.0) (2026-11-29)
+
+
+### Features
+
+* TLS and client certificate options for the MQTT connection ([#23](https://github.com/zackwag/channels2mqtt/issues/23)) ([8db93b6](https://github.com/zackwag/channels2mqtt/commit/8db93b618a8445dfe5f07172747b7f3411b44b8c))
+
+
+### Bug Fixes
+
+* treat an empty MQTT_PORT as unset ([#22](https://github.com/zackwag/channels2mqtt/issues/22)) ([bd9dd25](https://github.com/zackwag/channels2mqtt/commit/bd9dd250f77c33dbd129dc3c12b13b4dd20a2c83))
+
 ## [1.5.1](https://github.com/zackwag/channels2mqtt/compare/v1.5.0...v1.5.1) (2026-11-21)
 
 
