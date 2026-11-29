@@ -340,3 +340,18 @@ class TestConfig:
 
         mod = importlib.reload(mod)
         assert "9999" in mod.BASE_API
+
+
+# --- MQTT_PORT ---
+
+
+class TestMqttPort:
+    @pytest.mark.parametrize("val", [None, ""])
+    def test_defaults_to_1883(self, monkeypatch, val):
+        if val is None:
+            monkeypatch.delenv("MQTT_PORT")
+        else:
+            monkeypatch.setenv("MQTT_PORT", val)
+        import monitor as mod
+
+        assert importlib.reload(mod).MQTT_PORT == 1883
