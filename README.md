@@ -45,8 +45,12 @@ services:
 | `CHANNELS_PORT` | ❌ | `8089` | Channels DVR server port |
 | `MQTT_HOST` | ✅ | — | MQTT broker IP address |
 | `MQTT_PORT` | ❌ | `1883` | MQTT broker port |
-| `MQTT_USER` | ✅ | — | MQTT broker username |
-| `MQTT_PASS` | ✅ | — | MQTT broker password |
+| `MQTT_USER` | ⚠️ | — | MQTT broker username. Optional when `MQTT_CLIENT_CERT` is set, but then `MQTT_USER` and `MQTT_PASS` go together |
+| `MQTT_PASS` | ⚠️ | — | MQTT broker password. Required whenever `MQTT_USER` is set, and vice versa |
+| `MQTT_TLS` | ❌ | `false` | Connect over TLS, verifying the broker against the system trust store. Implied by any of the three below ([TLS](#tls)) |
+| `MQTT_CA_CERT` | ❌ | — | Path to a CA certificate (PEM) to verify the broker against, for a private CA |
+| `MQTT_CLIENT_CERT` | ❌ | — | Path to a client certificate (PEM) for brokers that require one. Needs `MQTT_CLIENT_KEY` |
+| `MQTT_CLIENT_KEY` | ❌ | — | Path to the client certificate's private key (PEM, unencrypted) |
 | `MQTT_TOPIC` | ❌ | `channels2mqtt/latest_recording` | Topic for latest recording |
 | `UPCOMING_TOPIC` | ❌ | `channels2mqtt/upcoming_recordings` | Topic for upcoming recordings |
 | `ALL_RECORDINGS_TOPIC` | ❌ | `channels2mqtt/all_recordings` | Topic for all recordings |
@@ -55,6 +59,10 @@ services:
 | `ALL_INCLUDE_WATCHED` | ❌ | `false` | Include watched in all recordings |
 | `LATEST_INCLUDE_IN_PROGRESS` | ❌ | `false` | Include in-progress recordings in latest |
 | `INCLUDE_IMPORTS` | ❌ | `true` | Include imported/watched-folder recordings (those without a channel) |
+
+### TLS
+
+Set `MQTT_PORT` to the broker's TLS listener (usually `8883`); the broker's certificate must match `MQTT_HOST`. Mount the certificate files into the container (e.g. `./certs:/certs:ro` under `volumes:`) and point the variables at them (`/certs/ca.crt`). Certificates are read once at startup, so restart the container after renewing them.
 
 ## Home Assistant
 
