@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/zackwag/channels2mqtt/compare/v1.6.0...v1.7.0) (2026-12-12)
+
+
+### Features
+
+* support running as a Home Assistant add-on ([#31](https://github.com/zackwag/channels2mqtt/issues/31)) ([2751f33](https://github.com/zackwag/channels2mqtt/commit/2751f33ea40c5b770ea4a7f25e837fda5f632c0e))
+
 ## [1.6.0](https://github.com/zackwag/channels2mqtt/compare/v1.5.1...v1.6.0) (2026-11-29)
 
 
