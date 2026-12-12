@@ -54,19 +54,25 @@ jobs:
             zackwag/channels2mqtt:${{ steps.version.outputs.version }}
 
       # Runs only after the image is pushed, so the add-on never points at a missing tag.
-      - name: Open version bump PR in ha-addons
+      - name: Open bridge bump PR in ha-addons
         env:
           GH_TOKEN: ${{ secrets.HA_ADDONS_TOKEN }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          # The app has its own version; this only moves its base image.
+          # release-please in ha-addons turns the PR into an app release.
+          case "$VERSION" in
+            *.0) TITLE="feat(channels2mqtt): update to $VERSION" ;;
+            *) TITLE="fix(channels2mqtt): update to $VERSION" ;;
+          esac
           gh auth setup-git
           gh repo clone zackwag/ha-addons ha-addons -- --depth 1
           cd ha-addons
           git switch -c "channels2mqtt/v$VERSION"
-          sed -i "s/^version: .*/version: \"$VERSION\"/" channels2mqtt/config.yaml
+          sed -i "s|^FROM zackwag/channels2mqtt:.*|FROM zackwag/channels2mqtt:$VERSION|" channels2mqtt/Dockerfile
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -am "feat(channels2mqtt): update to $VERSION"
+            commit -am "$TITLE"
           git push -u origin HEAD
-          gh pr create --title "feat(channels2mqtt): update to $VERSION" \
+          gh pr create --title "$TITLE" \
             --body "Release notes: https://github.com/zackwag/channels2mqtt/releases/tag/v$VERSION"
