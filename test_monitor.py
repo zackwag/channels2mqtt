@@ -342,6 +342,37 @@ class TestConfig:
         assert "9999" in mod.BASE_API
 
 
+# --- Home Assistant add-on options ---
+
+
+class TestLoadAddonOptions:
+    def test_missing_file_is_noop(self, monitor, tmp_path):
+        environ = {}
+        monitor.load_addon_options(environ, tmp_path / "options.json")
+        assert environ == {}
+
+    def test_maps_options_to_env(self, monitor, tmp_path):
+        path = tmp_path / "options.json"
+        path.write_text(
+            json.dumps(
+                {
+                    "channels_host": "dvr.local",
+                    "mqtt_port": 1883,
+                    "include_imports": False,
+                    "mqtt_topic": "",
+                    "upcoming_topic": None,
+                }
+            )
+        )
+        environ = {"CHANNELS_HOST": "from-env"}
+        monitor.load_addon_options(environ, path)
+        assert environ == {
+            "CHANNELS_HOST": "from-env",
+            "MQTT_PORT": "1883",
+            "INCLUDE_IMPORTS": "false",
+        }
+
+
 # --- MQTT_PORT ---
 
 
