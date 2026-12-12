@@ -53,7 +53,24 @@ def mqtt_tls_from_env(environ):
     }
 
 
+def load_addon_options(environ, path="/data/options.json"):
+    """As a Home Assistant add-on, the Supervisor writes options here instead of setting
+    env vars. Copy them in as upper-cased env vars; anything already set wins."""
+    try:
+        with open(path) as f:
+            options = json.load(f)
+    except FileNotFoundError:
+        return
+    for key, value in options.items():
+        if value is None or value == "":
+            continue
+        environ.setdefault(
+            key.upper(), str(value).lower() if isinstance(value, bool) else str(value)
+        )
+
+
 # --- Config from environment variables ---
+load_addon_options(os.environ)
 CHANNELS_HOST = require_env("CHANNELS_HOST")
 CHANNELS_PORT = os.environ.get("CHANNELS_PORT", "8089")
 MQTT_HOST = require_env("MQTT_HOST")

@@ -29,6 +29,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: docker/setup-qemu-action@v4
+
       - uses: docker/setup-buildx-action@v4
 
       - uses: docker/login-action@v4
@@ -46,6 +48,25 @@ jobs:
         with:
           context: .
           push: true
+          platforms: linux/amd64,linux/arm64
           tags: |
             zackwag/channels2mqtt:latest
             zackwag/channels2mqtt:${{ steps.version.outputs.version }}
+
+      # Runs only after the image is pushed, so the add-on never points at a missing tag.
+      - name: Open version bump PR in ha-addons
+        env:
+          GH_TOKEN: ${{ secrets.HA_ADDONS_TOKEN }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh auth setup-git
+          gh repo clone zackwag/ha-addons ha-addons -- --depth 1
+          cd ha-addons
+          git switch -c "channels2mqtt/v$VERSION"
+          sed -i "s/^version: .*/version: \"$VERSION\"/" channels2mqtt/config.yaml
+          git -c user.name="github-actions[bot]" \
+            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -am "feat(channels2mqtt): update to $VERSION"
+          git push origin HEAD
+          gh pr create --title "feat(channels2mqtt): update to $VERSION" \
+            --body "Release notes: https://github.com/zackwag/channels2mqtt/releases/tag/v$VERSION"
