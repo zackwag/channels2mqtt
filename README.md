@@ -64,9 +64,9 @@ services:
 
 Set `MQTT_PORT` to the broker's TLS listener (usually `8883`); the broker's certificate must match `MQTT_HOST`. Mount the certificate files into the container (e.g. `./certs:/certs:ro` under `volumes:`) and point the variables at them (`/certs/ca.crt`). Certificates are read once at startup, so restart the container after renewing them.
 
-## Home Assistant Add-on
+## Home Assistant App
 
-On Home Assistant OS or Supervised, you can run Channels2MQTT as an add-on instead of a separate container. Add `https://github.com/zackwag/ha-addons` under Settings → Add-ons → Add-on Store → ⋮ → Repositories, then install **Channels2MQTT**. The add-on options mirror the environment variables above, in lowercase (`channels_host`, `mqtt_user`, …).
+On Home Assistant OS or Supervised, you can run Channels2MQTT as an app (formerly add-on) instead of a separate container. Add `https://github.com/zackwag/ha-addons` under Settings → Apps → App store → ⋮ → Repositories, then install **Channels2MQTT**. The app options mirror the environment variables above, in lowercase (`channels_host`, `mqtt_user`, …).
 
 ## Home Assistant
 
