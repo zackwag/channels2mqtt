@@ -67,6 +67,6 @@ jobs:
           git -c user.name="github-actions[bot]" \
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -am "feat(channels2mqtt): update to $VERSION"
-          git push origin HEAD
+          git push -u origin HEAD
           gh pr create --title "feat(channels2mqtt): update to $VERSION" \
             --body "Release notes: https://github.com/zackwag/channels2mqtt/releases/tag/v$VERSION"
