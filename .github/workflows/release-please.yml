@@ -74,5 +74,6 @@ jobs:
             -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -am "$TITLE"
           git push -u origin HEAD
-          gh pr create --title "$TITLE" \
+          # Shallow clones are single-branch, so gh can't see the pushed branch; name it.
+          gh pr create --head "channels2mqtt/v$VERSION" --title "$TITLE" \
             --body "Release notes: https://github.com/zackwag/channels2mqtt/releases/tag/v$VERSION"
