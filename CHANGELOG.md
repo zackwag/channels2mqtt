@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.1](https://github.com/zackwag/channels2mqtt/compare/v1.7.0...v1.7.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* exclude only imports when INCLUDE_IMPORTS is false ([#38](https://github.com/zackwag/channels2mqtt/issues/38)) ([8eb0c41](https://github.com/zackwag/channels2mqtt/commit/8eb0c4174ce889abeaf4b979d1a7e391e0cb3619))
+
 ## [1.7.0](https://github.com/zackwag/channels2mqtt/compare/v1.6.0...v1.7.0) (2026-12-12)
 
 
