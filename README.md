@@ -58,7 +58,7 @@ services:
 | `LATEST_INCLUDE_WATCHED` | ❌ | `false` | Include watched in latest recording |
 | `ALL_INCLUDE_WATCHED` | ❌ | `false` | Include watched in all recordings |
 | `LATEST_INCLUDE_IN_PROGRESS` | ❌ | `false` | Include in-progress recordings in latest |
-| `INCLUDE_IMPORTS` | ❌ | `true` | Include imported/watched-folder recordings (those without a channel) |
+| `INCLUDE_IMPORTS` | ❌ | `true` | Include non-DVR content (imports, PlayOn Cloud, stream links/files). When `false`, only DVR recordings are fetched (`source=recordings`) |
 
 ### TLS
 
