@@ -171,6 +171,14 @@ class TestBuildUpcomingPayload:
 # --- API fetch functions (mocked requests) ---
 
 
+def mock_by_source(recordings, imports):
+    def fake_get(url, timeout):
+        data = imports if "source=imports" in url else recordings
+        return MagicMock(status_code=200, json=MagicMock(return_value=data))
+
+    return fake_get
+
+
 class TestGetLatestRecording:
     @patch("monitor.requests.get")
     def test_returns_first(self, mock_get, monitor, monkeypatch):
@@ -203,10 +211,10 @@ class TestGetLatestRecording:
         monkeypatch.setattr(monitor, "INCLUDE_IMPORTS", False)
         monkeypatch.setattr(monitor, "LATEST_INCLUDE_IN_PROGRESS", False)
         recs = [
-            {"id": "1", "completed": True},  # no channel = import
-            {"id": "2", "completed": True, "channel": "NBC"},
+            {"id": "1", "completed": True},
+            {"id": "2", "completed": True},
         ]
-        mock_get.return_value = MagicMock(status_code=200, json=MagicMock(return_value=recs))
+        mock_get.side_effect = mock_by_source(recs, imports=[{"id": "1"}])
         assert monitor.get_latest_recording()["id"] == "2"
 
     @patch("monitor.requests.get", side_effect=requests.RequestException("timeout"))
@@ -224,14 +232,21 @@ class TestGetAllRecordings:
     @patch("monitor.requests.get")
     def test_excludes_imports(self, mock_get, monitor, monkeypatch):
         monkeypatch.setattr(monitor, "INCLUDE_IMPORTS", False)
-        recs = [
-            {"id": "1"},  # no channel = import
-            {"id": "2", "channel": "NBC"},
-        ]
-        mock_get.return_value = MagicMock(status_code=200, json=MagicMock(return_value=recs))
-        result = monitor.get_all_recordings()
-        assert len(result) == 1
-        assert result[0]["id"] == "2"
+        recs = [{"id": "1"}, {"id": "2"}, {"id": "3"}]  # 3 has no channel but is not an import
+        mock_get.side_effect = mock_by_source(recs, imports=[{"id": "1"}])
+        assert [r["id"] for r in monitor.get_all_recordings()] == ["2", "3"]
+
+    @patch("monitor.requests.get")
+    def test_returns_empty_when_imports_fetch_fails(self, mock_get, monitor, monkeypatch):
+        monkeypatch.setattr(monitor, "INCLUDE_IMPORTS", False)
+
+        def fake_get(url, timeout):
+            if "source=imports" in url:
+                raise requests.RequestException("err")
+            return MagicMock(status_code=200, json=MagicMock(return_value=[{"id": "1"}]))
+
+        mock_get.side_effect = fake_get
+        assert monitor.get_all_recordings() == []
 
     @patch("monitor.requests.get", side_effect=requests.RequestException("err"))
     def test_returns_empty_on_error(self, mock_get, monitor):
