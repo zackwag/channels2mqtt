@@ -97,6 +97,7 @@ INCLUDE_IMPORTS = get_bool_env("INCLUDE_IMPORTS", True)
 BASE_API = f"http://{CHANNELS_HOST}:{CHANNELS_PORT}/api/v1/all?order=desc"
 RECORDINGS_API = BASE_API if LATEST_INCLUDE_WATCHED else f"{BASE_API}&watched=false"
 ALL_API = BASE_API if ALL_INCLUDE_WATCHED else f"{BASE_API}&watched=false"
+IMPORTS_API = f"{BASE_API}&source=imports"
 UPCOMING_API = f"http://{CHANNELS_HOST}:{CHANNELS_PORT}/api/v1/jobs"
 
 DEVICE = {
@@ -128,6 +129,14 @@ def publish_recording_discovery(client):
     log.info("Channels2MQTT: Published latest recording discovery config")
 
 
+def exclude_imports(recordings):
+    # The API takes a single source, so drop imports by ID instead of allowlisting every other source.
+    response = requests.get(IMPORTS_API, timeout=10)
+    response.raise_for_status()
+    import_ids = {r["id"] for r in response.json()}
+    return [r for r in recordings if r.get("id") not in import_ids]
+
+
 def get_latest_recording():
     try:
         response = requests.get(RECORDINGS_API, timeout=10)
@@ -136,7 +145,7 @@ def get_latest_recording():
         if not LATEST_INCLUDE_IN_PROGRESS:
             recordings = [r for r in recordings if r.get("completed", False)]
         if not INCLUDE_IMPORTS:
-            recordings = [r for r in recordings if r.get("channel")]
+            recordings = exclude_imports(recordings)
         if recordings:
             return recordings[0]
     except requests.RequestException as e:
@@ -193,7 +202,7 @@ def get_all_recordings():
         response.raise_for_status()
         recordings = response.json()
         if not INCLUDE_IMPORTS:
-            recordings = [r for r in recordings if r.get("channel")]
+            recordings = exclude_imports(recordings)
         return recordings
     except requests.RequestException as e:
         log.error(f"Channels2MQTT: Failed to fetch all recordings: {e}")
