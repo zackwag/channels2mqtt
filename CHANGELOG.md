@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/zackwag/channels2mqtt/compare/v1.7.1...v2.0.0) (2027-01-01)
+
+
+### ⚠ BREAKING CHANGES
+
+* run the container as a non-root user ([#44](https://github.com/zackwag/channels2mqtt/issues/44))
+
+### Features
+
+* run the container as a non-root user ([#44](https://github.com/zackwag/channels2mqtt/issues/44)) ([564808f](https://github.com/zackwag/channels2mqtt/commit/564808f3f7f37689a4189bc0e04786a9bd2c8c3b))
+
 ## [1.7.1](https://github.com/zackwag/channels2mqtt/compare/v1.7.0...v1.7.1) (2026-12-14)
 
 
